@@ -52,13 +52,25 @@ app.include_router(auth.router, prefix="/api/v1")
 app.include_router(tools.router, prefix="/api/v1")
 
 
+def _resolve_static_dir(configured: Path | None) -> Path | None:
+    candidates = []
+    if configured:
+        candidates.append(configured)
+    app_root = Path(__file__).resolve().parent.parent  # backend/ or /app
+    candidates.append(app_root / "static")
+    candidates.append(app_root.parent / "frontend" / "dist")
+    for cand in candidates:
+        resolved = cand.resolve()
+        if (resolved / "index.html").is_file():
+            return resolved
+    return None
+
+
 def _mount_spa(application: FastAPI, static_root: Path | None) -> None:
-    if not static_root:
+    root = _resolve_static_dir(static_root)
+    if not root:
         return
-    root = static_root.resolve()
     index_file = root / "index.html"
-    if not index_file.is_file():
-        return
 
     assets_dir = root / "assets"
     if assets_dir.is_dir():
@@ -66,10 +78,10 @@ def _mount_spa(application: FastAPI, static_root: Path | None) -> None:
 
     @application.get("/{full_path:path}", include_in_schema=False)
     def serve_spa(full_path: str):
-        if full_path.startswith("api/"):
+        if full_path == "api" or full_path.startswith("api/"):
             raise HTTPException(status_code=404, detail="Not found")
         candidate = (root / full_path).resolve()
-        if full_path and candidate.is_file() and candidate.parent == root:
+        if full_path and candidate.is_file() and root in candidate.parents:
             return FileResponse(candidate)
         return FileResponse(index_file)
 
