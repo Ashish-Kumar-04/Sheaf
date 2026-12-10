@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: sheaf
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: SHEAF_JOB_TTL_SECONDS
+        value: "1800"
+      - key: SHEAF_MAX_UPLOAD_MB
+        value: "100"
+      - key: SHEAF_RATE_LIMIT_PER_MINUTE
+        value: "120"
+      - key: SHEAF_AUTH_SECRET
+        generateValue: true
